@@ -1,4 +1,8 @@
-import { database, ensureDatabase } from "@/db/runtime";
-import { validatePayment } from "@/lib/payments";
+import { settlePayment } from "@/lib/payment-callback";
 import { siteUrl } from "@/lib/site-url";
-export async function POST(request:Request){ try{ await ensureDatabase(); const form=await request.formData(); const valId=String(form.get("val_id")||""); if(!valId) throw new Error("Missing validation ID"); const result=await validatePayment(valId); const order=await database().prepare("SELECT order_code AS orderCode,total,payment_status AS paymentStatus FROM orders WHERE order_code=?").bind(result.tran_id).first<{orderCode:string;total:number;paymentStatus:string}>(); const valid=order&&["VALID","VALIDATED"].includes(result.status||"")&&result.currency==="BDT"&&Math.abs(Number(result.amount)-order.total)<1&&result.risk_level!=="1"; if(!valid) throw new Error("Payment validation failed"); await database().prepare("UPDATE orders SET payment_status='paid',status='confirmed',transaction_id=?,updated_at=? WHERE order_code=?").bind(valId,new Date().toISOString(),order.orderCode).run(); return Response.redirect(`${siteUrl()}/order/success?order=${encodeURIComponent(order.orderCode)}`,303); }catch{return Response.redirect(`${siteUrl()}/checkout?payment=failed`,303);} }
+
+export async function POST(request: Request) {
+  const order = await settlePayment(request).catch(() => null);
+  const path = order ? `/order/success?order=${encodeURIComponent(order)}` : "/checkout?payment=failed";
+  return Response.redirect(siteUrl() + path, 303);
+}

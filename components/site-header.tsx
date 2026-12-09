@@ -3,30 +3,38 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
+import { collectionUrl, collections } from "@/lib/collections";
 import { useStore } from "./store-provider";
-
-const links = [
-  ["New In","/shop?sort=newest"],["Sarees","/shop?category=Saree"],["Kameez","/shop?category=Kameez"],
-  ["Three Piece","/shop?category=Three+Piece"],["Kurtis","/shop?category=Kurti"],["Accessories","/shop?category=Accessories"],
-] as const;
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const { cartCount, wishlist, hydrated } = useStore();
+  const close = () => setOpen(false);
   return <>
-    <div className="announcement">Free delivery on orders over ৳5,000 <span>•</span> Easy 7-day exchange</div>
-    <header className="site-header">
-      <div className="container header-row">
-        <button className="icon-button mobile-only" aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button>
-        <Link className="brand serif" href="/">Fashionist<span>A</span></Link>
-        <nav className="desktop-nav" aria-label="Main navigation">{links.map(([label,href]) => <Link href={href} key={label}>{label}</Link>)}</nav>
+    <div className="announcement"><Link href="/delivery">Shipping Worldwide Since 2012</Link></div>
+    <header className="site-header" onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
+      <div className="container header-row boutique-header">
+        <button className="icon-button boutique-mobile" aria-expanded={open} aria-controls="collection-menu" aria-label={open ? "Close collections" : "Open collections"} onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button>
+        <Link className="brand boutique-brand" href="/" onClick={close}>FASHIONISTA <span lang="bn">ফ্যাশনিস্তা</span></Link>
+        <nav className="boutique-nav" aria-label="Main navigation">
+          <button className="text-button" aria-expanded={open} aria-controls="collection-menu" onClick={() => setOpen(!open)}>Collections</button>
+          <Link href={collectionUrl("special", "Eid Collection 2027")} onClick={close}>Eid 2027</Link>
+          <Link href="/tailoring" onClick={close}>Tailoring</Link>
+          <Link href="/delivery" onClick={close}>Delivery</Link>
+        </nav>
         <div className="header-actions">
-          <Link className="icon-button hide-small" href="/shop" aria-label="Search products"><Search/></Link>
-          <Link className="icon-button badge-wrap" href="/wishlist" aria-label="Wishlist"><Heart/><b>{hydrated ? wishlist.length : 0}</b></Link>
-          <Link className="icon-button badge-wrap" href="/cart" aria-label="Shopping bag"><ShoppingBag/><b>{hydrated ? cartCount : 0}</b></Link>
+          <Link className="icon-button hide-small" href="/shop" aria-label="Search products" onClick={close}><Search/></Link>
+          <Link className="icon-button badge-wrap" href="/wishlist" aria-label="Wishlist" onClick={close}><Heart/><b>{hydrated ? wishlist.length : 0}</b></Link>
+          <Link className="icon-button badge-wrap" href="/cart" aria-label="Shopping bag" onClick={close}><ShoppingBag/><b>{hydrated ? cartCount : 0}</b></Link>
         </div>
       </div>
-      {open && <nav className="mobile-nav" aria-label="Mobile navigation">{links.map(([label,href]) => <Link href={href} onClick={() => setOpen(false)} key={label}>{label}</Link>)}<Link href="/track" onClick={() => setOpen(false)}>Track order</Link></nav>}
+      <nav className="collection-menu" id="collection-menu" aria-label="All collections" hidden={!open}>
+        <div className="container collection-menu-grid">
+          {collections.map((group) => <Link href={group.id === "tailoring" ? "/tailoring" : collectionUrl(group.id)} key={group.id} onClick={close}>{group.name}<span lang="bn">{group.bn}</span></Link>)}
+          <Link href="/shop" onClick={close}>Shop all<span lang="bn">সব পণ্য</span></Link>
+          <Link href="/delivery" onClick={close}>Delivery<span lang="bn">ডেলিভারি</span></Link>
+        </div>
+      </nav>
     </header>
   </>;
 }

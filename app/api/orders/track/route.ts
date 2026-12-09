@@ -1,3 +1,21 @@
-import { NextResponse } from "next/server";
-import { database, ensureDatabase } from "@/db/runtime";
-export async function POST(request:Request){ await ensureDatabase(); const body=await request.json() as {orderCode?:string;phone?:string}; const code=(body.orderCode||"").trim().toUpperCase().slice(0,20), phone=(body.phone||"").replace(/[\s-]/g,"").slice(0,20); if(!code||!phone) return NextResponse.json({error:"Enter your order number and mobile number."},{status:400}); const order=await database().prepare("SELECT id,order_code AS orderCode,status,payment_status AS paymentStatus,total,created_at AS createdAt FROM orders WHERE order_code=? AND phone=?").bind(code,phone).first<{id:number;orderCode:string;status:string;paymentStatus:string;total:number;createdAt:string}>(); if(!order) return NextResponse.json({error:"We could not find an order with those details."},{status:404}); const items=await database().prepare("SELECT name,size,quantity FROM order_items WHERE order_id=?").bind(order.id).all(); return NextResponse.json({...order,items:items.results}); }
+import { commerceEnabled, query } from "@/db/runtime";
+import { errorResponse, json, limit, readJson, RequestError } from "@/lib/http-security";
+import { normalizePhone } from "@/lib/phone";
+
+export async function POST(request: Request) {
+  try {
+    if (!commerceEnabled()) throw new RequestError("Online tracking is paused. Please contact the boutique.", 503);
+    const body = await readJson(request);
+    const code = typeof body.orderCode === "string" ? body.orderCode.trim().toUpperCase() : "";
+    const phone = typeof body.phone === "string" ? normalizePhone(body.phone) : null;
+    if (!/^FAS-(?:[A-F0-9]{10}|[A-F0-9]{16})$/.test(code) || !phone) throw new RequestError("Enter your order number and Bangladesh mobile number.");
+    await limit(request, "tracking", 12);
+    const [order] = await query<{ id: number; orderCode: string; status: string; paymentStatus: string; total: number; createdAt: string }>(
+      "SELECT id,order_code AS orderCode,status,payment_status AS paymentStatus,total,created_at AS createdAt FROM orders WHERE order_code=? AND phone IN (?,?,?)",
+      [code, phone, "88" + phone, "+88" + phone],
+    );
+    if (!order) throw new RequestError("No order matched those details.", 404);
+    const { id, ...details } = order;
+    return json({ ...details, items: await query("SELECT name,size,quantity FROM order_items WHERE order_id=?", [id]) });
+  } catch (error) { return errorResponse(error); }
+}

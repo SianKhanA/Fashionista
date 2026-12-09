@@ -3,3 +3,7 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   workerd: true
+
+overrides:
+  "ws@>=8.0.0 <8.23.0": 8.23.0
+  "source-map-js@>=1.0.0 <1.2.2": 1.2.2

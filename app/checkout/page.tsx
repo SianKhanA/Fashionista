@@ -1,24 +1,104 @@
 "use client";
-import { FormEvent, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { CreditCard, Landmark, Truck } from "lucide-react";
-import { useStore } from "@/components/store-provider";
-import { calculateShipping, formatBDT, products } from "@/lib/catalog";
 
-const divisions = ["Dhaka","Chattogram","Rajshahi","Khulna","Barishal","Sylhet","Rangpur","Mymensingh"];
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useRef, type FormEvent } from "react";
+import { useStore } from "@/components/store-provider";
+import { useInventory } from "@/components/inventory-provider";
+import { calculateShipping, formatBDT, products } from "@/lib/catalog";
+import { boutiqueMessenger } from "@/lib/boutique";
+
+const divisions = ["Dhaka", "Chattogram", "Rajshahi", "Khulna", "Barishal", "Sylhet", "Rangpur", "Mymensingh"];
+const methods = [["cod", "Cash on delivery"], ["bkash", "bKash"], ["card", "Credit or debit card"]] as const;
 
 export default function CheckoutPage() {
-  const router = useRouter(); const { cart, hydrated, clearCart } = useStore();
-  const [division,setDivision] = useState("Dhaka"); const [payment,setPayment] = useState("cod"); const [busy,setBusy] = useState(false); const [error,setError] = useState("");
-  const lines = useMemo(() => cart.flatMap((line) => { const product = products.find((p) => p.id === line.productId); return product ? [{...line,product}] : []; }),[cart]);
-  const subtotal = lines.reduce((sum,line) => sum + line.product.price * line.quantity,0); const shipping = calculateShipping(subtotal,division); const total = subtotal + shipping;
+  const router = useRouter();
+  const { cart, hydrated, clearCart } = useStore();
+  const { live, loading, items, onlinePayments } = useInventory();
+  const [destination, setDestination] = useState("BD");
+  const [division, setDivision] = useState("Dhaka");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const attempt = useRef<{ payload: string; key: string } | null>(null);
+  const lines = cart.flatMap((line) => {
+    const product = products.find((p) => p.id === line.productId);
+    return product ? [{ ...line, product }] : [];
+  });
+  const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
+  const shipping = calculateShipping(subtotal, division);
+  const unavailable = lines.some((line) => !items[line.productId]?.quantity);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError(""); const data = new FormData(event.currentTarget);
-    const payload = { customer: Object.fromEntries(data.entries()), paymentMethod: payment, items: cart, idempotencyKey: crypto.randomUUID() };
-    try { const response = await fetch("/api/orders", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(payload) }); const result = await response.json() as { orderCode?:string; paymentUrl?:string; error?:string }; if (!response.ok) throw new Error(result.error || "Could not place the order."); clearCart(); if (result.paymentUrl) window.location.assign(result.paymentUrl); else router.push(`/order/success?order=${encodeURIComponent(result.orderCode ?? "")}`); } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not place the order."); setBusy(false); }
+    event.preventDefault();
+    if (busy || !live || destination !== "BD") return;
+    setBusy(true); setError("");
+    const data = new FormData(event.currentTarget);
+    const paymentMethod = data.get("paymentMethod");
+    data.delete("paymentMethod");
+    const payload = { customer: Object.fromEntries(data.entries()), paymentMethod, items: cart };
+    const serialized = JSON.stringify(payload);
+    if (attempt.current?.payload !== serialized) attempt.current = { payload: serialized, key: crypto.randomUUID() };
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, idempotencyKey: attempt.current.key }),
+      });
+      const result = await response.json() as { orderCode?: string; paymentUrl?: string; error?: string };
+      if (!response.ok || !result.orderCode) throw new Error(result.error ?? "Could not place the order.");
+      if (result.paymentUrl) {
+        window.location.assign(result.paymentUrl);
+      } else {
+        clearCart();
+        router.push("/order/success?order=" + encodeURIComponent(result.orderCode));
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not place the order.");
+      setBusy(false);
+    }
   }
-  if (!hydrated) return <main className="container loading-state">Preparing checkout…</main>;
+
+  if (!hydrated || loading) return <main className="container loading-state">Preparing checkout…</main>;
   if (!lines.length) return <main className="container empty-state page-space"><h1 className="serif">Your bag is empty</h1><Link className="button button-primary" href="/shop">Go to shop</Link></main>;
-  return <main><section className="page-hero compact"><div className="container"><span className="eyebrow">Secure checkout</span><h1 className="serif">Complete your order</h1></div></section><form className="container checkout-layout" onSubmit={submit}><div className="checkout-form"><section className="form-card"><h2 className="serif">Delivery details</h2><div className="form-grid"><label>Full name<input name="name" required minLength={2} autoComplete="name"/></label><label>Mobile number<input name="phone" required pattern="^(?:\+?88)?01[3-9]\d{8}$" placeholder="01XXXXXXXXX" autoComplete="tel"/></label><label className="full">Email (optional)<input name="email" type="email" autoComplete="email"/></label><label className="full">Full address<textarea name="address" required minLength={8} rows={3} autoComplete="street-address"/></label><label>Division<select name="division" value={division} onChange={(e) => setDivision(e.target.value)}>{divisions.map((x) => <option key={x}>{x}</option>)}</select></label><label>District<input name="district" required/></label><label>Postcode (optional)<input name="postcode" inputMode="numeric"/></label><label className="full">Order note (optional)<textarea name="notes" rows={2} maxLength={300}/></label></div></section><section className="form-card"><h2 className="serif">Payment method</h2><div className="payment-options"><label className={payment === "cod" ? "selected" : ""}><input type="radio" name="payment" value="cod" checked={payment === "cod"} onChange={(e) => setPayment(e.target.value)}/><Truck/><span><strong>Cash on delivery</strong><small>Pay when your order arrives</small></span></label><label className={payment === "bkash" ? "selected" : ""}><input type="radio" name="payment" value="bkash" checked={payment === "bkash"} onChange={(e) => setPayment(e.target.value)}/><Landmark/><span><strong>bKash</strong><small>Secure payment through SSLCOMMERZ</small></span></label><label className={payment === "card" ? "selected" : ""}><input type="radio" name="payment" value="card" checked={payment === "card"} onChange={(e) => setPayment(e.target.value)}/><CreditCard/><span><strong>Credit or debit card</strong><small>Visa, Mastercard or Amex</small></span></label></div>{error && <p className="form-error" role="alert">{error}</p>}</section></div><aside className="order-summary checkout-summary"><h2 className="serif">Your order</h2>{lines.map((line) => <div className="summary-line" key={`${line.productId}-${line.size}`}><img src={line.product.images[0]} alt=""/><span>{line.product.name}<small>{line.size} · Qty {line.quantity}</small></span><b>{formatBDT(line.product.price * line.quantity)}</b></div>)}<hr/><p><span>Subtotal</span><strong>{formatBDT(subtotal)}</strong></p><p><span>Delivery</span><strong>{shipping ? formatBDT(shipping) : "Free"}</strong></p><p className="summary-total"><span>Total</span><strong>{formatBDT(total)}</strong></p><button className="button button-primary button-block" disabled={busy}>{busy ? "Placing order…" : payment === "cod" ? "Place order" : "Continue to secure payment"}</button><small>By ordering, you agree to our delivery and exchange policy.</small></aside></form></main>;
+  return <main>
+    <section className="page-hero compact"><div className="container"><span className="eyebrow" lang="bn">ডেলিভারি</span><h1 className="serif">Complete your order</h1></div></section>
+    <form className="container checkout-layout" onSubmit={submit}>
+      <div className="checkout-form">
+        <section className="form-card">
+          <h2 className="serif">Where should it arrive?</h2>
+          <div className="form-grid"><label className="full">Delivery destination<select value={destination} onChange={(e) => setDestination(e.target.value)}>
+            <option value="BD">Bangladesh</option><option value="international">Outside Bangladesh</option>
+          </select></label></div>
+          {destination !== "BD" ? <><p>Ask for a quote with your destination country, postal code and chosen styles.</p><a className="button button-primary" href={boutiqueMessenger} target="_blank" rel="noopener noreferrer">Request a shipping quote</a></>
+            : !live ? <><p>Online ordering is paused. Contact the boutique to confirm current stock and delivery.</p><a className="button button-primary" href={boutiqueMessenger} target="_blank" rel="noopener noreferrer">Ask the boutique</a></>
+            : <div className="form-grid">
+              <label>Recipient name<input name="name" required minLength={2} maxLength={80} autoComplete="shipping name"/></label>
+              <label>Bangladesh mobile<input name="phone" type="tel" required minLength={11} maxLength={22} autoComplete="shipping tel"/></label>
+              <label className="full">Email {onlinePayments ? "(required for online payment)" : "(optional)"}<input name="email" type="email" maxLength={120} autoComplete="email"/></label>
+              <label className="full">Full address<textarea name="address" required minLength={8} maxLength={300} rows={3} autoComplete="shipping street-address"/></label>
+              <label>Division<select name="division" value={division} onChange={(e) => setDivision(e.target.value)}>{divisions.map((name) => <option key={name}>{name}</option>)}</select></label>
+              <label>District<input name="district" maxLength={60} required autoComplete="shipping address-level2"/></label>
+              <label>Postcode (optional)<input name="postcode" maxLength={12} inputMode="numeric" autoComplete="shipping postal-code"/></label>
+              <label className="full">Order note (optional)<textarea name="notes" maxLength={300} rows={2}/></label>
+            </div>}
+        </section>
+        {destination === "BD" && live && <section className="form-card">
+          <h2 className="serif">Payment method</h2>
+          <div className="payment-options">{methods.filter(([id]) => id === "cod" || onlinePayments).map(([id, label]) =>
+            <label key={id}><input type="radio" name="paymentMethod" value={id} defaultChecked={id === "cod"}/>{label}</label>)}</div>
+        </section>}
+        {error && <p className="form-error" role="alert">{error}</p>}
+      </div>
+      <aside className="order-summary checkout-summary">
+        <h2 className="serif">Your order</h2>
+        {lines.map((line) => <div className="summary-line" key={line.productId + line.size}><img src={line.product.images[0]} alt=""/><span>{line.product.name}<small>{line.size} · Qty {line.quantity}</small></span><b>{formatBDT(line.product.price * line.quantity)}</b></div>)}
+        <p><span>Subtotal</span><strong>{formatBDT(subtotal)}</strong></p>
+        <p><span>Delivery</span><strong>{destination === "BD" ? (shipping ? formatBDT(shipping) : "Free") : "Quoted separately"}</strong></p>
+        {destination === "BD" && live && <>
+          <p className="summary-total"><span>Total</span><strong>{formatBDT(subtotal + shipping)}</strong></p>
+          {unavailable && <p>An item is out of stock. <Link href="/cart">Review your bag</Link>.</p>}
+          <button className="button button-primary button-block" disabled={busy || unavailable}>{busy ? "Placing order…" : "Place order"}</button>
+        </>}
+      </aside>
+    </form>
+  </main>;
 }

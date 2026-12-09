@@ -1,22 +1,45 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/product-card";
 import { ProductGallery } from "@/components/product-gallery";
 import { ProductPurchase } from "@/components/product-purchase";
 import { formatBDT, getProduct, products } from "@/lib/catalog";
+import { collectionUrl, findCollection } from "@/lib/collections";
 
 export function generateStaticParams() { return products.map((product) => ({ slug: product.slug })); }
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const product = getProduct((await params).slug);
   if (!product) return {};
-  return { title: product.name, description: product.description, openGraph: { title: product.name, description: product.description, images: [product.images[0]] } };
+  const { name: title, description, images } = product;
+  return { title, description, openGraph: { title, description, images: [images[0]] }, twitter: { card: "summary_large_image", title, description, images: [images[0]] } };
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const product = getProduct((await params).slug);
   if (!product) notFound();
-  const related = products.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4);
-  const schema = { "@context": "https://schema.org", "@type": "Product", name: product.name, image: product.images, description: product.description, sku: product.id, offers: { "@type": "Offer", priceCurrency: "BDT", price: product.price, availability: "https://schema.org/InStock" }, aggregateRating: { "@type": "AggregateRating", ratingValue: product.rating, reviewCount: product.reviews } };
-  return <main><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}/><div className="container product-detail"><ProductGallery product={product}/><div className="product-copy"><p className="product-category">{product.category} · {product.colour}</p><h1 className="serif">{product.name}</h1><div className="detail-rating">★★★★★ <span>{product.rating} ({product.reviews} reviews)</span></div><p className="detail-price">{formatBDT(product.price)} {product.compareAt && <del>{formatBDT(product.compareAt)}</del>}</p><p className="detail-description">{product.description}</p><ProductPurchase product={product}/><div className="detail-panels"><details open><summary>Product details</summary><ul>{product.details.map((item) => <li key={item}>{item}</li>)}</ul></details><details><summary>Size guide</summary><div className="size-table"><span>Size</span><span>Bust</span><span>Waist</span><b>S</b><span>36″</span><span>34″</span><b>M</b><span>38″</span><span>36″</span><b>L</b><span>40″</span><span>38″</span><b>XL</b><span>43″</span><span>41″</span><b>XXL</b><span>46″</span><span>44″</span></div></details><details><summary>Delivery & exchange</summary><p>Delivery in 2–4 working days inside Dhaka and 3–7 days elsewhere in Bangladesh. Exchange requests are accepted within 7 days of delivery.</p></details></div></div></div>
-    <section className="section soft-section"><div className="container"><div className="section-head"><div><span className="eyebrow">You may also like</span><h2 className="serif">More from this collection</h2></div></div><div className="product-grid">{related.map((item) => <ProductCard product={item} key={item.id}/>)}</div></div></section></main>;
+  const related = products.filter((item) => item.category === product.category && item.id.replace(/-\d+$/, "") !== product.id.replace(/-\d+$/, "")).slice(0, 4);
+  const category = findCollection(product.category);
+  return <main>
+    <div className="container product-detail">
+      <ProductGallery product={product}/>
+      <div className="product-copy">
+        <p className="product-category">{category && <Link href={collectionUrl(category.id)}>{category.name}</Link>} · {product.colour}</p>
+        <h1 className="serif">{product.name}</h1>
+        <p className="detail-price">{formatBDT(product.price)} {product.compareAt && <del>{formatBDT(product.compareAt)}</del>}</p>
+        <p className="detail-description">{product.description}</p>
+        <ProductPurchase key={product.id} product={product}/>
+        <div className="detail-panels">
+          <details open><summary>Product details</summary><ul>{product.details.map((item) => <li key={item}>{item}</li>)}</ul></details>
+          <details><summary>Size and fit</summary><p>Available sizes: {product.sizes.join(", ")}. <Link className="text-link" href="/tailoring">Ask about fit and tailoring</Link></p></details>
+          <details><summary>Delivery and exchange</summary><p><Link className="text-link" href="/delivery">Bangladesh delivery and international quotes</Link></p><p><Link className="text-link" href="/policies#exchange">Exchange policy</Link></p></details>
+        </div>
+      </div>
+    </div>
+    {related.length > 0 && <section className="section soft-section"><div className="container">
+      <div className="section-head"><h2 className="serif">More from this collection</h2></div>
+      <div className="product-grid">{related.map((item) => <ProductCard product={item} key={item.id}/>)}</div>
+    </div></section>}
+  </main>;
 }
