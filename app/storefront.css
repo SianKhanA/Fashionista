@@ -1,0 +1,215 @@
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DM Sans";
+  src: url("@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Sans Bengali";
+  src: url("@fontsource-variable/noto-sans-bengali/files/noto-sans-bengali-bengali-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC;
+}
+
+:root {
+  --ink: #2b2024;
+  --muted: #67565c;
+  --wine: #702d43;
+  --wine-dark: #542032;
+  --rose: #bb7e8e;
+  --cream: #fdfaf5;
+  --soft: #f4ebe5;
+  --line: #dfd2c8;
+  --display-font: "Cormorant Garamond", "Noto Sans Bengali", Georgia, serif;
+  --body-font: "DM Sans", "Noto Sans Bengali", Arial, sans-serif;
+}
+
+body { font-family: var(--body-font); }
+.serif { font-family: var(--display-font); }
+:lang(bn) { font-family: "Noto Sans Bengali", var(--body-font); }
+:focus-visible { outline: 2px solid var(--wine); outline-offset: 3px; }
+.site-footer :focus-visible, .announcement :focus-visible { outline-color: #f6cfda; }
+
+.announcement {
+  background: var(--wine-dark);
+  letter-spacing: .09em;
+  font-weight: 500;
+}
+
+.site-header { background: var(--cream); backdrop-filter: none; }
+.boutique-brand {
+  flex-shrink: 0;
+  font-family: var(--display-font);
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: .075em;
+}
+.boutique-brand span {
+  font: 500 .83rem/1.2 "Noto Sans Bengali", var(--body-font);
+  margin-top: 1px;
+}
+.boutique-nav { font-weight: 600; }
+.boutique-nav a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.header-actions .icon-button { width: 44px; height: 44px; }
+.header-drawer-trigger, .catalog-drawer-trigger { border-radius: 3px; }
+.button { border-radius: 3px; font-size: .91rem; font-weight: 650; }
+.button-primary { box-shadow: none; }
+.text-link { min-height: 44px; font-weight: 650; }
+.text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.eyebrow { font-weight: 700; }
+.eyebrow:lang(bn) { letter-spacing: 0; font-size: .88rem; }
+
+.campaign {
+  min-height: clamp(530px, 47vw, 730px);
+  display: grid;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  background: #eee1cf;
+}
+.campaign-image, .campaign::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.campaign-image { z-index: -2; object-fit: cover; object-position: 69% center; }
+.campaign::after {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(90deg, rgb(250 242 229 / .95) 2%, rgb(250 242 229 / .87) 29%, rgb(250 242 229 / 0) 66%);
+}
+.campaign-copy { max-width: 590px; width: 54%; padding-block: 56px; }
+.campaign h1 {
+  margin: 16px 0 18px;
+  font-size: clamp(3.45rem, 5.85vw, 5.65rem);
+  line-height: .94;
+  font-weight: 600;
+  letter-spacing: -.04em;
+}
+.campaign h1 em { display: block; color: var(--wine); }
+.campaign p { max-width: 35ch; margin: 0; color: #493a40; font-size: 1.04rem; line-height: 1.65; }
+.campaign-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 25px; }
+
+.quick-edit-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+}
+.quick-edit-strip a {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 76px;
+  padding: 10px;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--wine);
+  font-size: .9rem;
+  font-weight: 650;
+}
+.quick-edit-strip a + a { border-left: 1px solid var(--line); }
+.quick-edit-strip a:hover { background: var(--soft); }
+.quick-edit-strip span { color: var(--muted); font-size: .8rem; font-weight: 400; }
+
+.collection-section { padding-block: clamp(42px, 5.8vw, 82px); }
+.collection-section h2 { font-size: clamp(2.65rem, 5vw, 4.5rem); font-weight: 600; }
+.collection-feature-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px 20px; }
+.collection-feature-link { display: block; }
+.collection-feature-link img {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  background: var(--soft);
+}
+.collection-feature-caption, .collection-directory-link { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 58px; }
+.collection-feature-caption { padding-block: 10px 3px; }
+.collection-section h3 { margin: 0; font-size: clamp(1.38rem, 2.1vw, 1.85rem); line-height: 1.06; font-weight: 650; }
+.collection-section h3 + p { margin: 4px 0 0; color: var(--muted); font-size: .83rem; }
+.collection-feature-caption svg, .collection-directory-link svg { flex: none; color: var(--wine); }
+.collection-feature-link:hover h3, .collection-directory-link:hover h3 { color: var(--wine); text-decoration: underline; text-underline-offset: 4px; }
+.collection-subcategories { display: flex; flex-wrap: wrap; column-gap: 12px; padding-block: 2px; }
+.collection-subcategories a { display: inline-flex; align-items: center; min-height: 44px; color: var(--wine); font-size: .81rem; text-decoration: underline; text-underline-offset: 3px; }
+.collection-subcategories a:hover { color: var(--wine-dark); text-decoration-thickness: 2px; }
+.collection-directory { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px 28px; margin-top: 32px; }
+.collection-directory article { border-top: 1px solid var(--line); padding-block: 8px; }
+.boutique-service-section .boutique-services article { background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 20px 0 0; }
+.boutique-service-section .boutique-services { gap: 24px; }
+.boutique-services h2 { font-weight: 650; }
+
+.page-hero { background: var(--soft); }
+.page-hero h1, .catalog-heading h1, .product-copy h1 { font-weight: 600; }
+.catalog-heading h1 { letter-spacing: -.025em; }
+.catalog-quick-links a, .catalog-pagination a, .catalog-search input, .catalog-filters summary, .catalog-sort select { border-radius: 3px; }
+.product-image, .gallery-main, .gallery-thumbs button { border-radius: 3px; }
+.product-image > a { display: block; height: 100%; }
+.product-info { padding: 12px 0 6px; }
+.product-category { font-size: .68rem; font-weight: 650; letter-spacing: .1em; }
+.product-info h3 { font-family: var(--body-font); min-height: 2.7em; font-weight: 650; }
+.product-info h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.product-meta { margin-top: 4px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.product-meta del, .detail-price del { color: var(--muted); }
+.product-badge { border-radius: 3px; max-width: calc(100% - 60px); }
+.wish-button { top: 7px; right: 7px; background: var(--cream); }
+.wish-button:focus-visible { outline-offset: -3px; }
+.cart-line h2 { font-family: var(--display-font); font-size: 1.45rem; font-weight: 650; }
+.newsletter h2 { font-weight: 600; }
+.site-footer .eyebrow, .footer-brand span { color: #e7b5c4; }
+
+@media (max-width: 900px) {
+  .collection-feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .collection-directory { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 780px) {
+  .boutique-nav, .header-drawer-trigger span { display: none; }
+  .header-collections { order: -1; }
+}
+
+@media (max-width: 680px) {
+  .campaign { min-height: auto; background: #f2e7d8; }
+  .campaign::after { display: none; }
+  .campaign-image { position: static; z-index: auto; height: clamp(275px, 80vw, 426px); object-position: 72% 39%; }
+  .campaign-copy { width: 100%; max-width: 450px; padding-block: 29px 32px; }
+  .campaign h1 { font-size: clamp(2.75rem, 9.6vw, 4rem); letter-spacing: -.035em; }
+  .campaign p { font-size: .97rem; }
+  .campaign-actions { margin-top: 17px; }
+  .quick-edit-strip { display: flex; flex-wrap: wrap; justify-content: center; padding-block: 8px; }
+  .quick-edit-strip a { flex: 1 0 30%; min-height: 55px; padding-inline: 6px; font-size: .81rem; }
+  .quick-edit-strip a + a { border-left: 0; }
+  .collection-section .section-head { display: flex; flex-wrap: wrap; align-items: end; gap: 5px 20px; margin-bottom: 18px; }
+  .collection-feature-grid, .collection-directory { column-gap: 13px; }
+  .collection-section h3 + p { font-size: .77rem; }
+  .collection-feature-caption { align-items: start; }
+  .collection-feature-caption svg, .collection-directory-link svg { width: 14px; }
+}
+
+@media (max-width: 420px) {
+  .boutique-brand { font-size: clamp(1.01rem, 4.7vw, 1.24rem); letter-spacing: .045em; }
+  .boutique-brand span { font-size: .68rem; }
+  .boutique-header { gap: 4px; }
+  .campaign-copy { padding-inline: 6px; }
+  .campaign .eyebrow { letter-spacing: .12em; }
+  .campaign-actions { gap: 4px 15px; }
+  .campaign-actions .button { padding-inline: 12px; }
+  .campaign-actions .text-link { font-size: .86rem; }
+  .collection-subcategories { display: grid; justify-items: start; }
+}

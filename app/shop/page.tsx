@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, type FormEvent } from "react";
+import { Suspense, type FormEvent } from "react";
 import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
 import { CollectionSidebar } from "@/components/collection-sidebar";
 import { ProductCard } from "@/components/product-card";
@@ -13,45 +13,50 @@ import { readShopParams, shopSorts, shopUrl } from "@/lib/shop-navigation";
 
 const pageSize = 16;
 
+type CatalogQuery = Pick<ReturnType<typeof readShopParams>, "category" | "section" | "q" | "fabric" | "occasion" | "sort">;
+
+function matchCatalog({ category, section, q, fabric, occasion, sort }: CatalogQuery, inventory: ReturnType<typeof useInventory>) {
+  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  return products.filter((product) => {
+    const entry = inventory.items[product.id];
+    const groups = productSections(product, inventory.live ? (entry ?? { productId: product.id, quantity: 0, edits: [] }) : undefined);
+    if (category && !groups[category]?.length) return false;
+    if (section && !groups[category]?.includes(section)) return false;
+    if (fabric && fabric !== product.material) return false;
+    if (occasion && occasion !== product.occasion) return false;
+    const labels = collections.filter((group) => groups[group.id]?.length).flatMap((group) => [group.name, group.bn]);
+    const text = [product.name, product.colour, product.material, product.occasion, ...labels, ...Object.values(groups).flat()].join(" ").toLowerCase();
+    return terms.every((term) => text.includes(term));
+  }).sort((a, b) => sort === "price-low" ? a.price - b.price : sort === "price-high" ? b.price - a.price : Number(Boolean(b.badge)) - Number(Boolean(a.badge)));
+}
+
 function ShopContent() {
   const router = useRouter();
   const params = useSearchParams();
-  const { category, section, q, fabric, occasion, sort, page } = readShopParams(params);
+  const filters = readShopParams(params);
+  const { category, section, q, fabric, occasion, sort, page } = filters;
   const inventory = useInventory();
   const active = findCollection(category);
-  const results = useMemo(() => {
-    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return products.filter((product) => {
-      const entry = inventory.items[product.id];
-      const groups = productSections(product, inventory.live ? (entry ?? { productId: product.id, quantity: 0, edits: [] }) : undefined);
-      if (category && !groups[category]?.length) return false;
-      if (section && !groups[category]?.includes(section)) return false;
-      if (fabric && fabric !== product.material) return false;
-      if (occasion && occasion !== product.occasion) return false;
-      const labels = collections.filter((group) => groups[group.id]?.length).flatMap((group) => [group.name, group.bn]);
-      const text = [product.name, product.colour, product.material, product.occasion, ...labels, ...Object.values(groups).flat()].join(" ").toLowerCase();
-      return terms.every((term) => text.includes(term));
-    }).sort((a, b) => sort === "price-low" ? a.price - b.price : sort === "price-high" ? b.price - a.price : Number(Boolean(b.badge)) - Number(Boolean(a.badge)));
-  }, [q, category, section, fabric, occasion, sort, inventory]);
+  const results = matchCatalog(filters, inventory);
 
   const pages = Math.max(1, Math.ceil(results.length / pageSize));
   const current = Math.min(page, pages);
   const visible = results.slice((current - 1) * pageSize, current * pageSize);
-  const filters = { category, section, q, fabric, occasion, sort };
+  const searchFilters = { category, section, q, fabric, occasion, sort };
   const hasFilters = Boolean(q || fabric || occasion);
   const clearFilters = shopUrl({ category, section, sort });
-  const returnTo = shopUrl({ ...filters, page });
+  const returnTo = shopUrl(filters);
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = String(new FormData(event.currentTarget).get("q") ?? "").trim().slice(0, 80);
-    router.push(shopUrl({ ...filters, q: query }), { scroll: false });
+    router.push(shopUrl({ ...searchFilters, q: query }), { scroll: false });
   }
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    router.push(shopUrl({ ...filters, fabric: String(data.get("fabric") ?? ""), occasion: String(data.get("occasion") ?? "") }), { scroll: false });
+    router.push(shopUrl({ ...searchFilters, fabric: String(data.get("fabric") ?? ""), occasion: String(data.get("occasion") ?? "") }), { scroll: false });
     event.currentTarget.closest("details")?.removeAttribute("open");
     document.getElementById("shop-filter-toggle")?.focus();
   }
@@ -95,7 +100,7 @@ function ShopContent() {
             <label htmlFor="catalog-sort">Sort by</label>
             <select id="catalog-sort" value={sort} onChange={(event) => {
               const next = shopSorts.find(([value]) => value === event.target.value)?.[0];
-              router.push(shopUrl({ ...filters, sort: next }), { scroll: false });
+              router.push(shopUrl({ ...searchFilters, sort: next }), { scroll: false });
             }}>{shopSorts.map(([value, name]) => <option value={value} key={value}>{name}</option>)}</select>
             <ChevronDown size={15} aria-hidden="true"/>
           </div>

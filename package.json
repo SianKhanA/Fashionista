@@ -21,6 +21,9 @@
     "check:deployment": "node --import ./tests/register.mjs scripts/check-deployment.ts"
   },
   "dependencies": {
+    "@fontsource-variable/cormorant-garamond": "5.3.1",
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource-variable/noto-sans-bengali": "5.3.1",
     "@libsql/client": "0.17.0",
     "drizzle-orm": "0.45.2",
     "lucide-react": "^0.468.0",
