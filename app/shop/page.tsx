@@ -44,6 +44,9 @@ function ShopContent({ initialCategory, initialSection }: { initialCategory: str
       <span className="eyebrow">The boutique <span lang="bn">· বুটিক</span></span>
       <h1 className="serif">{active?.name ?? "Shop the collections"}</h1>
       {active && <p lang="bn">{active.bn}</p>}
+      {active && active.id !== "special" && <nav className="edit-links" aria-label={active.name + " subcategories"}>
+        {active.sections.map((name) => <Link key={name} href={collectionUrl(active.id, name)} aria-current={section === name ? "page" : undefined}>{name}</Link>)}
+      </nav>}
       <nav className="edit-links" aria-label="Quick collections">{quickEdits.map((edit) =>
         <Link href={collectionUrl("special", edit.name)} key={edit.name} aria-current={category === "special" && section === edit.name ? "page" : undefined}>{edit.name}</Link>)}</nav>
     </div></section>

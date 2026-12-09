@@ -5,7 +5,7 @@ import { formatBDT } from "@/lib/catalog";
 
 type Order = {
   code: string; name: string; phone: string; address: string; division: string; district: string;
-  total: number; payment: string; status: string; createdAt: string;
+  total: number; payment: string; status: string; createdAt: string; items: string | null;
 };
 
 export function OwnerOrders({ ownerKey }: { ownerKey: string }) {
@@ -44,6 +44,7 @@ export function OwnerOrders({ ownerKey }: { ownerKey: string }) {
       return <article key={order.code}>
         <h3>{order.code} · {formatBDT(order.total)}</h3>
         <p>{order.name} · {order.phone}<br/>{order.address}, {order.district}, {order.division}</p>
+        {order.items && <ul>{order.items.split("\n").map((line, i) => <li key={i}>{line}</li>)}</ul>}
         <p>{order.status.replaceAll("_", " ")} · {order.payment.replaceAll("_", " ")}</p>
         {next && <button className="button button-light" disabled={busy} onClick={() => load({ code: order.code, status: next })}>Mark {next}</button>}
       </article>;

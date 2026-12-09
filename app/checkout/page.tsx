@@ -2,31 +2,31 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useRef, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useStore } from "@/components/store-provider";
 import { useInventory } from "@/components/inventory-provider";
 import { calculateShipping, formatBDT, products } from "@/lib/catalog";
 import { boutiqueMessenger } from "@/lib/boutique";
+import { CHECKOUT_KEY, checkoutAttempt, pendingCheckout, writeStorage } from "@/lib/browser-store";
 
 const divisions = ["Dhaka", "Chattogram", "Rajshahi", "Khulna", "Barishal", "Sylhet", "Rangpur", "Mymensingh"];
 const methods = [["cod", "Cash on delivery"], ["bkash", "bKash"], ["card", "Credit or debit card"]] as const;
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, hydrated, clearCart } = useStore();
-  const { live, loading, items, onlinePayments } = useInventory();
+  const { cart, hydrated } = useStore();
+  const { live, loading, items, onlinePayments, demo } = useInventory();
   const [destination, setDestination] = useState("BD");
   const [division, setDivision] = useState("Dhaka");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const attempt = useRef<{ payload: string; key: string } | null>(null);
   const lines = cart.flatMap((line) => {
     const product = products.find((p) => p.id === line.productId);
     return product ? [{ ...line, product }] : [];
   });
   const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
   const shipping = calculateShipping(subtotal, division);
-  const unavailable = lines.some((line) => !items[line.productId]?.quantity);
+  const unavailable = !demo && lines.some((line) => !items[line.productId]?.stock?.[line.size]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,19 +36,21 @@ export default function CheckoutPage() {
     const paymentMethod = data.get("paymentMethod");
     data.delete("paymentMethod");
     const payload = { customer: Object.fromEntries(data.entries()), paymentMethod, items: cart };
-    const serialized = JSON.stringify(payload);
-    if (attempt.current?.payload !== serialized) attempt.current = { payload: serialized, key: crypto.randomUUID() };
     try {
+      const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(payload)));
+      const fingerprint = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const attempt = checkoutAttempt(fingerprint, String(payload.customer.phone), cart, pendingCheckout());
+      writeStorage(CHECKOUT_KEY, JSON.stringify(attempt));
       const response = await fetch("/api/orders", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, idempotencyKey: attempt.current.key }),
+        body: JSON.stringify({ ...payload, idempotencyKey: attempt.key }),
       });
       const result = await response.json() as { orderCode?: string; paymentUrl?: string; error?: string };
       if (!response.ok || !result.orderCode) throw new Error(result.error ?? "Could not place the order.");
+      writeStorage(CHECKOUT_KEY, JSON.stringify({ ...attempt, orderCode: result.orderCode }));
       if (result.paymentUrl) {
         window.location.assign(result.paymentUrl);
       } else {
-        clearCart();
         router.push("/order/success?order=" + encodeURIComponent(result.orderCode));
       }
     } catch (cause) {
@@ -64,6 +66,7 @@ export default function CheckoutPage() {
     <form className="container checkout-layout" onSubmit={submit}>
       <div className="checkout-form">
         <section className="form-card">
+          {demo && <p className="catalog-note">Test checkout. Test orders will not be dispatched.</p>}
           <h2 className="serif">Where should it arrive?</h2>
           <div className="form-grid"><label className="full">Delivery destination<select value={destination} onChange={(e) => setDestination(e.target.value)}>
             <option value="BD">Bangladesh</option><option value="international">Outside Bangladesh</option>

@@ -12,8 +12,8 @@ export function ProductPurchase({ product }: { product: Product }) {
   const [added, setAdded] = useState(false);
   const { addToCart, toggleWishlist, wishlist } = useStore();
   const wished = wishlist.includes(product.id);
-  const { live, items } = useInventory();
-  const available = !live || Boolean(items[product.id]?.quantity);
+  const { live, demo, items } = useInventory();
+  const available = !live || demo || Boolean(items[product.id]?.stock?.[size]);
   function add() {
     addToCart(product.id, size, quantity);
     setAdded(true);
@@ -26,6 +26,6 @@ export function ProductPurchase({ product }: { product: Product }) {
       <button type="button" className="button button-primary" disabled={!available} onClick={add}>{!available ? "Out of stock" : added ? <><Check/> Added</> : <><ShoppingBag/> Add to bag</>}</button>
       <button type="button" className={`icon-button ${wished ? "active" : ""}`} aria-label="Toggle wishlist" onClick={() => toggleWishlist(product.id)}><Heart fill={wished ? "currentColor" : "none"}/></button>
     </div>
-    <p className="purchase-note">{!live ? "Sample style · Confirm availability with the boutique" : available ? "In stock · See delivery options at checkout" : "Ask the boutique about restocking or custom orders"}</p>
+    <p className="purchase-note">{!live || demo ? "Sample style · Confirm availability with the boutique" : available ? "In stock · See delivery options at checkout" : "Ask the boutique about restocking or custom orders"}</p>
   </div>;
 }

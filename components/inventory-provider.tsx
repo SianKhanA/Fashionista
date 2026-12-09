@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { CatalogEntry } from "@/lib/collections";
 
-const preview = { live: false, loading: true, onlinePayments: false, items: {} as Record<string, CatalogEntry> };
+const preview = { live: false, loading: true, demo: false, onlinePayments: false, items: {} as Record<string, CatalogEntry> };
 const Inventory = createContext(preview);
 
 export function InventoryProvider({ children }: { children: ReactNode }) {
@@ -13,8 +13,8 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
     fetch("/api/inventory", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Inventory unavailable");
-        const data = await response.json() as { live: boolean; onlinePayments?: boolean; items: CatalogEntry[] };
-        setState({ live: data.live, loading: false, onlinePayments: Boolean(data.onlinePayments), items: Object.fromEntries(data.items.map((item) => [item.productId, item])) });
+        const data = await response.json() as { live: boolean; demo?: boolean; onlinePayments?: boolean; items: CatalogEntry[] };
+        setState({ live: data.live, loading: false, demo: Boolean(data.demo), onlinePayments: Boolean(data.onlinePayments), items: Object.fromEntries(data.items.map((item) => [item.productId, item])) });
       })
       .catch(() => { if (!controller.signal.aborted) setState({ ...preview, loading: false }); });
     return () => controller.abort();

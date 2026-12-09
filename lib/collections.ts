@@ -30,7 +30,8 @@ const oldLinks: Record<string, string> = {
 
 export function findCollection(value: string | null) {
   const key = value?.toLowerCase() ?? "";
-  return collections.find((group) => group.id === (oldLinks[key] ?? key));
+  const id = Object.hasOwn(oldLinks, key) ? oldLinks[key] : key;
+  return collections.find((group) => group.id === id);
 }
 
 type Placements = Record<string, string[]>;
@@ -53,7 +54,7 @@ const placements: Record<string, Placements> = {
   "purnima-anarkali": { kameez: ["Kameez"], designer: ["Festive Wear", "Long Dress"], bridal: ["Wedding Collection", "Wedding Guest Outfit"] },
 };
 
-export type CatalogEntry = { productId: string; quantity: number; edits: string[] };
+export type CatalogEntry = { productId: string; quantity: number; edits: string[]; stock?: Record<string, number> };
 
 export function productSections(product: Product, entry?: CatalogEntry) {
   const groups = placements[product.id.replace(/-\d+$/, "")] ?? {};

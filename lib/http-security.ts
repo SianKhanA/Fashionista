@@ -1,9 +1,7 @@
 import { query, write } from "@/db/runtime";
 import { siteUrl } from "@/lib/site-url";
-
-export class RequestError extends Error {
-  constructor(message: string, readonly status = 400) { super(message); }
-}
+import { RequestError } from "@/lib/http";
+export { RequestError };
 
 export function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -24,7 +22,7 @@ export function checkOrigin(request: Request) {
   }
 }
 
-export async function readBody(request: Request, max = 12_288) {
+export async function readBody(request: Request, max = 16_384) {
   if (Number(request.headers.get("content-length")) > max) throw new RequestError("Request too large.", 413);
   const reader = request.body?.getReader();
   if (!reader) throw new RequestError("Request body required.");
