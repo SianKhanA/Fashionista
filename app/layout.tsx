@@ -20,5 +20,5 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#722f45", colorScheme: "light" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><a className="skip-link" href="#store-content">Skip to content</a><InventoryProvider><StoreProvider><SiteHeader/><div id="store-content" tabIndex={-1}>{children}</div><SiteFooter/></StoreProvider></InventoryProvider></body></html>;
+  return <html lang="en" data-scroll-behavior="smooth"><body><a className="skip-link" href="#store-content">Skip to content</a><InventoryProvider><StoreProvider><SiteHeader/><div id="store-content" tabIndex={-1}>{children}</div><SiteFooter/></StoreProvider></InventoryProvider></body></html>;
 }

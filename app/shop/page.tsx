@@ -1,91 +1,134 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useMemo, type FormEvent } from "react";
+import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
+import { CollectionSidebar } from "@/components/collection-sidebar";
 import { ProductCard } from "@/components/product-card";
 import { useInventory } from "@/components/inventory-provider";
 import { materials, occasions, products } from "@/lib/catalog";
-import { collections, collectionUrl, findCollection, productSections, quickEdits } from "@/lib/collections";
+import { collections, findCollection, productSections, quickEdits } from "@/lib/collections";
+import { readShopParams, shopSorts, shopUrl } from "@/lib/shop-navigation";
 
 const pageSize = 16;
 
-function ShopContent({ initialCategory, initialSection }: { initialCategory: string; initialSection: string }) {
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState(initialCategory);
-  const [section, setSection] = useState(initialSection);
-  const [material, setMaterial] = useState("");
-  const [occasion, setOccasion] = useState("");
-  const [sort, setSort] = useState("featured");
-  const [page, setPage] = useState(1);
+function ShopContent() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const { category, section, q, fabric, occasion, sort, page } = readShopParams(params);
   const inventory = useInventory();
   const active = findCollection(category);
   const results = useMemo(() => {
-    const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
     return products.filter((product) => {
       const entry = inventory.items[product.id];
       const groups = productSections(product, inventory.live ? (entry ?? { productId: product.id, quantity: 0, edits: [] }) : undefined);
-      if (category && (!Object.hasOwn(groups, category) || (category === "special" && !groups.special.length))) return false;
+      if (category && !groups[category]?.length) return false;
       if (section && !groups[category]?.includes(section)) return false;
-      const labels = collections.filter((group) => Object.hasOwn(groups, group.id)).flatMap((group) => [group.name, group.bn]);
+      if (fabric && fabric !== product.material) return false;
+      if (occasion && occasion !== product.occasion) return false;
+      const labels = collections.filter((group) => groups[group.id]?.length).flatMap((group) => [group.name, group.bn]);
       const text = [product.name, product.colour, product.material, product.occasion, ...labels, ...Object.values(groups).flat()].join(" ").toLowerCase();
-      return terms.every((term) => text.includes(term)) && (!material || material === product.material) && (!occasion || occasion === product.occasion);
+      return terms.every((term) => text.includes(term));
     }).sort((a, b) => sort === "price-low" ? a.price - b.price : sort === "price-high" ? b.price - a.price : Number(Boolean(b.badge)) - Number(Boolean(a.badge)));
-  }, [query, category, section, material, occasion, sort, inventory]);
+  }, [q, category, section, fabric, occasion, sort, inventory]);
+
   const pages = Math.max(1, Math.ceil(results.length / pageSize));
   const current = Math.min(page, pages);
   const visible = results.slice((current - 1) * pageSize, current * pageSize);
-  function reset() {
-    setQuery(""); setCategory(""); setSection(""); setMaterial(""); setOccasion(""); setSort("featured"); setPage(1);
+  const filters = { category, section, q, fabric, occasion, sort };
+  const hasFilters = Boolean(q || fabric || occasion);
+  const clearFilters = shopUrl({ category, section, sort });
+  const returnTo = shopUrl({ ...filters, page });
+
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const query = String(new FormData(event.currentTarget).get("q") ?? "").trim().slice(0, 80);
+    router.push(shopUrl({ ...filters, q: query }), { scroll: false });
   }
-  return <main id="main-content">
-    <section className="page-hero compact"><div className="container">
-      <span className="eyebrow">The boutique <span lang="bn">· বুটিক</span></span>
-      <h1 className="serif">{active?.name ?? "Shop the collections"}</h1>
-      {active && <p lang="bn">{active.bn}</p>}
-      {active && active.id !== "special" && <nav className="edit-links" aria-label={active.name + " subcategories"}>
-        {active.sections.map((name) => <Link key={name} href={collectionUrl(active.id, name)} aria-current={section === name ? "page" : undefined}>{name}</Link>)}
-      </nav>}
-      <nav className="edit-links" aria-label="Quick collections">{quickEdits.map((edit) =>
-        <Link href={collectionUrl("special", edit.name)} key={edit.name} aria-current={category === "special" && section === edit.name ? "page" : undefined}>{edit.name}</Link>)}</nav>
-    </div></section>
-    <div className="container shop-shell">
-      <aside className="filters" aria-label="Catalog filters">
-        <h2 className="serif">Find your style</h2>
-        <label>Search <span className="search-field"><Search aria-hidden/><input type="search" maxLength={80} value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder="Jamdani, শাড়ি, cotton…"/></span></label>
-        <label>Collection<select value={category} onChange={(e) => { setCategory(e.target.value); setSection(""); setPage(1); }}><option value="">All collections</option>{collections.map((group) => <option key={group.id} value={group.id}>{group.name} · {group.bn}</option>)}</select></label>
-        {active && <label>Subcategory<select value={section} onChange={(e) => { setSection(e.target.value); setPage(1); }}><option value="">All subcategories</option>{active.sections.map((name) => <option key={name}>{name}</option>)}</select></label>}
-        <label>Fabric<select value={material} onChange={(e) => { setMaterial(e.target.value); setPage(1); }}><option value="">All fabrics</option>{materials.map((name) => <option key={name}>{name}</option>)}</select></label>
-        <label>Occasion<select value={occasion} onChange={(e) => { setOccasion(e.target.value); setPage(1); }}><option value="">All occasions</option>{occasions.map((name) => <option key={name}>{name}</option>)}</select></label>
-        <button className="text-button" onClick={reset}>Clear filters</button>
-      </aside>
-      <section className="shop-results" aria-label="Product results">
-        {!inventory.live && <p className="catalog-note">Sample collection · Confirm current stock with the boutique.</p>}
-        <div className="shop-toolbar"><p aria-live="polite"><strong>{results.length}</strong> styles{section ? ` · ${section}` : ""}</p>
-          <label>Sort <select value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}><option value="featured">Featured</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label>
+
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    router.push(shopUrl({ ...filters, fabric: String(data.get("fabric") ?? ""), occasion: String(data.get("occasion") ?? "") }), { scroll: false });
+    event.currentTarget.closest("details")?.removeAttribute("open");
+    document.getElementById("shop-filter-toggle")?.focus();
+  }
+
+  return <main id="main-content" className="catalog-page">
+    <div className="container catalog-layout">
+      <CollectionSidebar category={category} section={section}/>
+      <section className="catalog-results" aria-labelledby="catalog-title">
+        <nav className="store-breadcrumb" aria-label="Breadcrumb">
+          <Link href="/">Home</Link>
+          <span aria-hidden="true">/</span>
+          {category ? <Link href="/shop">Shop</Link> : <span aria-current="page">Shop</span>}
+          {active && <><span aria-hidden="true">/</span>{section ? <Link href={shopUrl({ category })}>{active.name}</Link> : <span aria-current="page">{active.name}</span>}</>}
+          {section && <><span aria-hidden="true">/</span><span aria-current="page">{section}</span></>}
+        </nav>
+        <div className="catalog-heading">
+          <h1 id="catalog-title" className="serif">{section || active?.name || "Shop the collections"}</h1>
+          {active && !section && <p lang="bn">{active.bn}</p>}
         </div>
-        {visible.length ? <div className="product-grid shop-grid">{visible.map((product) => <ProductCard key={product.id} product={product}/>)}</div> :
-          <div className="empty-state"><h2 className="serif">{active?.id === "tailoring" ? "Made for your measurements" : "No styles to show here yet"}</h2>
-            <p>{active?.id === "tailoring" ? "Tell us about the piece you would like made." : "Try another filter, or ask the boutique about availability."}</p>
-            <Link className="button button-light" href={active?.id === "tailoring" ? "/tailoring" : "/contact"}>{active?.id === "tailoring" ? "Explore tailoring" : "Contact the boutique"}</Link>
+        <nav className="catalog-quick-links" aria-label="Quick collections">
+          {quickEdits.map((edit) => <Link href={shopUrl({ category: "special", section: edit.name })} key={edit.name}
+            aria-current={category === "special" && section === edit.name ? "page" : undefined}>{edit.name}</Link>)}
+        </nav>
+        <div className="catalog-tools">
+          <form className="catalog-search" role="search" onSubmit={search}>
+            <label className="sr-only" htmlFor="catalog-query">Search this collection</label>
+            <input id="catalog-query" name="q" type="search" maxLength={80} defaultValue={q} key={q} placeholder={category ? "Search this collection" : "Search all collections"}/>
+            <button type="submit" aria-label="Search"><Search size={19} aria-hidden="true"/></button>
+          </form>
+          <details className="catalog-filters">
+            <summary id="shop-filter-toggle"><SlidersHorizontal size={17} aria-hidden="true"/> Filters{fabric || occasion ? ` (${Number(Boolean(fabric)) + Number(Boolean(occasion))})` : ""}</summary>
+            <form key={`${category}:${section}:${fabric}:${occasion}`} onSubmit={applyFilters}>
+              <label htmlFor="catalog-fabric">Fabric</label>
+              <select name="fabric" id="catalog-fabric" defaultValue={fabric}><option value="">All fabrics</option>{materials.map((name) => <option key={name}>{name}</option>)}</select>
+              <label htmlFor="catalog-occasion">Occasion</label>
+              <select name="occasion" id="catalog-occasion" defaultValue={occasion}><option value="">All occasions</option>{occasions.map((name) => <option key={name}>{name}</option>)}</select>
+              <button className="button button-primary" type="submit">Apply filters</button>
+            </form>
+          </details>
+          <div className="catalog-sort">
+            <label htmlFor="catalog-sort">Sort by</label>
+            <select id="catalog-sort" value={sort} onChange={(event) => {
+              const next = shopSorts.find(([value]) => value === event.target.value)?.[0];
+              router.push(shopUrl({ ...filters, sort: next }), { scroll: false });
+            }}>{shopSorts.map(([value, name]) => <option value={value} key={value}>{name}</option>)}</select>
+            <ChevronDown size={15} aria-hidden="true"/>
+          </div>
+        </div>
+        {hasFilters && <div className="catalog-selected-filters" aria-label="Active filters">
+          {[q && `“${q}”`, fabric, occasion].filter(Boolean).map((value, i) => <span key={i}>{value}</span>)}
+          <Link href={clearFilters} scroll={false}>Clear filters</Link>
+        </div>}
+        <div className="catalog-result-line" id="shop-results" tabIndex={-1}>
+          <p role="status">{results.length === 1 ? "1 style" : `${results.length} styles`}{pages > 1 ? ` · Page ${current} of ${pages}` : ""}</p>
+          {!inventory.live && <p>Sample catalog · Confirm availability</p>}
+        </div>
+        {visible.length > 0 ? <div className="product-grid shop-grid">{visible.map((product) => <ProductCard key={product.id} product={product} returnTo={returnTo}/>)}</div> :
+          <div className="empty-state catalog-empty">
+            <h2 className="serif">{hasFilters ? "No styles match your filters" : active?.id === "tailoring" ? "Made for your measurements" : "No styles in this collection yet"}</h2>
+            <p>{hasFilters ? "Try a different search or remove your filters." : active?.id === "tailoring" ? "Tell us about the piece you would like made." : "Browse another collection or ask the boutique about availability."}</p>
+            <div className="catalog-empty-actions">
+              {hasFilters ? <Link className="button button-primary" href={clearFilters} scroll={false}>Clear filters</Link>
+                : section ? <Link className="button button-primary" href={shopUrl({ category })}>View {active?.name}</Link>
+                : category ? <Link className="button button-primary" href="/shop">Browse all styles</Link> : null}
+              <Link className="button button-light" href={active?.id === "tailoring" ? "/tailoring" : "/contact"}>{active?.id === "tailoring" ? "Explore tailoring" : "Contact the boutique"}</Link>
+            </div>
           </div>}
-        {pages > 1 && <nav className="pagination" aria-label="Product pages"><button disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</button><span>Page {current} of {pages}</span><button disabled={current === pages} onClick={() => setPage(current + 1)}>Next</button></nav>}
+        {pages > 1 && <nav className="pagination catalog-pagination" aria-label="Product pages">
+          {current > 1 && <Link href={shopUrl({ ...filters, page: current - 1 }) + "#shop-results"}>Previous</Link>}
+          <span>Page {current} of {pages}</span>
+          {current < pages && <Link href={shopUrl({ ...filters, page: current + 1 }) + "#shop-results"}>Next</Link>}
+        </nav>}
       </section>
     </div>
   </main>;
 }
 
-function ShopFromUrl() {
-  const params = useSearchParams();
-  const raw = params.get("category");
-  const group = findCollection(raw);
-  const requestedSection = params.get("section") ?? (raw?.toLowerCase() === "kurti" ? "Kurti" : params.get("sort") === "newest" ? "New Arrivals" : "");
-  const selected = group ?? (requestedSection === "New Arrivals" ? findCollection("special") : undefined);
-  const section = selected?.sections.some((name) => name === requestedSection) ? requestedSection : "";
-  return <ShopContent key={`${selected?.id ?? ""}:${section}`} initialCategory={selected?.id ?? ""} initialSection={section}/>;
-}
-
 export default function ShopPage() {
-  return <Suspense fallback={<main className="container loading-state">Loading the collection…</main>}><ShopFromUrl/></Suspense>;
+  return <Suspense fallback={<main className="container loading-state">Loading the collection…</main>}><ShopContent/></Suspense>;
 }

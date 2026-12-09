@@ -62,7 +62,7 @@ export default function CheckoutPage() {
   if (!hydrated || loading) return <main className="container loading-state">Preparing checkout…</main>;
   if (!lines.length) return <main className="container empty-state page-space"><h1 className="serif">Your bag is empty</h1><Link className="button button-primary" href="/shop">Go to shop</Link></main>;
   return <main>
-    <section className="page-hero compact"><div className="container"><span className="eyebrow" lang="bn">ডেলিভারি</span><h1 className="serif">Complete your order</h1></div></section>
+    <section className="page-hero compact"><div className="container cart-heading"><h1 className="serif">{live ? "Complete your order" : "Delivery options"}</h1><Link href="/cart" className="text-link">Back to your bag</Link></div></section>
     <form className="container checkout-layout" onSubmit={submit}>
       <div className="checkout-form">
         <section className="form-card">
@@ -95,7 +95,7 @@ export default function CheckoutPage() {
         <h2 className="serif">Your order</h2>
         {lines.map((line) => <div className="summary-line" key={line.productId + line.size}><img src={line.product.images[0]} alt=""/><span>{line.product.name}<small>{line.size} · Qty {line.quantity}</small></span><b>{formatBDT(line.product.price * line.quantity)}</b></div>)}
         <p><span>Subtotal</span><strong>{formatBDT(subtotal)}</strong></p>
-        <p><span>Delivery</span><strong>{destination === "BD" ? (shipping ? formatBDT(shipping) : "Free") : "Quoted separately"}</strong></p>
+        <p><span>Delivery</span><strong>{destination !== "BD" || !live ? "Confirmed by the boutique" : shipping ? formatBDT(shipping) : "Free"}</strong></p>
         {destination === "BD" && live && <>
           <p className="summary-total"><span>Total</span><strong>{formatBDT(subtotal + shipping)}</strong></p>
           {unavailable && <p>An item is out of stock. <Link href="/cart">Review your bag</Link>.</p>}

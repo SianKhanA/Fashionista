@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { ProductCard } from "@/components/product-card";
 import { ProductGallery } from "@/components/product-gallery";
 import { ProductPurchase } from "@/components/product-purchase";
 import { formatBDT, getProduct, products } from "@/lib/catalog";
-import { collectionUrl, findCollection } from "@/lib/collections";
+import { ProductBreadcrumb, ProductBreadcrumbLinks } from "@/components/product-breadcrumb";
 
 export function generateStaticParams() { return products.map((product) => ({ slug: product.slug })); }
 
@@ -20,12 +21,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = getProduct((await params).slug);
   if (!product) notFound();
   const related = products.filter((item) => item.category === product.category && item.id.replace(/-\d+$/, "") !== product.id.replace(/-\d+$/, "")).slice(0, 4);
-  const category = findCollection(product.category);
   return <main>
+    <Suspense fallback={<ProductBreadcrumb category={product.category}/>}><ProductBreadcrumbLinks category={product.category}/></Suspense>
     <div className="container product-detail">
-      <ProductGallery product={product}/>
+      <ProductGallery key={product.id} product={product}/>
       <div className="product-copy">
-        <p className="product-category">{category && <Link href={collectionUrl(category.id)}>{category.name}</Link>} · {product.colour}</p>
+        <p className="product-category">{product.category} · {product.colour}</p>
         <h1 className="serif">{product.name}</h1>
         <p className="detail-price">{formatBDT(product.price)} {product.compareAt && <del>{formatBDT(product.compareAt)}</del>}</p>
         <p className="detail-description">{product.description}</p>
